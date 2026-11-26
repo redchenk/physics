@@ -57,7 +57,7 @@
     observer.observe(document.getElementById('stopTone'), { attributes: true, attributeFilter: ['disabled'] });
   }
 
-  const app = document.querySelector('.app');
+  const app = document.querySelector(moduleId === 'thermal' ? 'body' : '.app');
   let previousHeight = 0;
   function reportSize() {
     if (!active) return;

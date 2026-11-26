@@ -1,12 +1,18 @@
 'use client';
 
-import { ArrowRight, AudioLines, BookOpenCheck, ExternalLink, FlaskConical, LayoutGrid, Lightbulb, Scale, Users, Zap } from 'lucide-react';
+import { ArrowRight, AudioLines, BookOpenCheck, ExternalLink, FlaskConical, LayoutGrid, Lightbulb, Scale, Thermometer, Users, Zap } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { CLASSROOM_MODULES, classroomUrl, type ClassroomModuleId } from './classroom-catalog';
 
-const ICONS = { sound: AudioLines, optics: Lightbulb, electricity: Zap, mechanics: Scale };
+const ICONS = { sound: AudioLines, optics: Lightbulb, electricity: Zap, mechanics: Scale, thermal: Thermometer };
 
-function ClassroomFrame({ id, active }: { id: ClassroomModuleId; active: boolean }) {
+type FrameProps = {
+  id: ClassroomModuleId;
+  active: boolean;
+  onThermalStatus?: (status: string) => void;
+};
+
+function ClassroomFrame({ id, active, onThermalStatus }: FrameProps) {
   const frame = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(1000);
   const [status, setStatus] = useState<'loading' | 'ready' | 'failed'>('loading');
@@ -16,6 +22,9 @@ function ClassroomFrame({ id, active }: { id: ClassroomModuleId; active: boolean
     const sendActive = () => frame.current?.contentWindow?.postMessage({ type: 'gewulab:active', active }, window.location.origin);
     function receive(event: MessageEvent) {
       if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow || event.data?.moduleId !== id) return;
+      if (id === 'thermal' && event.data.type === 'gewulab:thermal' && typeof event.data.status === 'string') {
+        onThermalStatus?.(event.data.status);
+      }
       if (event.data.type === 'gewulab:ready') {
         setStatus('ready');
         sendActive();
@@ -28,7 +37,7 @@ function ClassroomFrame({ id, active }: { id: ClassroomModuleId; active: boolean
     window.addEventListener('message', receive);
     sendActive();
     return () => window.removeEventListener('message', receive);
-  }, [active, id]);
+  }, [active, id, onThermalStatus]);
 
   useEffect(() => {
     if (status !== 'loading') return;
@@ -54,11 +63,11 @@ function ClassroomFrame({ id, active }: { id: ClassroomModuleId; active: boolean
   );
 }
 
-function ClassroomCenter() {
+function ClassroomCenter({ thermalStatus }: { thermalStatus: string }) {
   return (
     <>
       <div className="classroom-heading">
-        <div><p className="iq-kicker">课堂实验</p><h1>今天，从哪个实验开始？</h1><p>声学、光学、电学与力学实验，适合投屏讲解与自由探索。</p></div>
+        <div><p className="iq-kicker">课堂实验</p><h1>今天，从哪个实验开始？</h1><p>从声、光、电、力学仿真到温度实测，选择一个实验开始观测。</p></div>
         <span className="classroom-mode-note"><FlaskConical />自由演示 · 不做学生诊断</span>
       </div>
 
@@ -67,7 +76,7 @@ function ClassroomCenter() {
           const Icon = ICONS[module.id];
           return (
             <a key={module.id} className={`classroom-module classroom-module-${module.id}`} href={`#classroom/${module.id}`}>
-              <div className="classroom-module-top"><span className="classroom-module-icon"><Icon /></span><span>课堂常用</span></div>
+              <div className="classroom-module-top"><span className="classroom-module-icon"><Icon /></span><span>{module.id === 'thermal' ? thermalStatus : '课堂常用'}</span></div>
               <h2>{module.title}</h2>
               <p>{module.description}</p>
               <ul>{module.experiments.map((label) => <li key={label}>{label}</li>)}</ul>
@@ -85,16 +94,18 @@ function ClassroomCenter() {
         </div>
         <a className="classroom-scope-link" href="#inquiry-scope"><AudioLines /><span><strong>探究声音采集</strong>将示波器实时读数或 A / B 片段摘要加入当前声学探究的证据本。</span><ArrowRight /></a>
       </section>
-      <div className="classroom-planned"><span>后续实验室</span><span>热学 <small>规划中</small></span></div>
     </>
   );
 }
 
-export function ClassroomWorkspace({ active, moduleId }: { active: boolean; moduleId: ClassroomModuleId | null }) {
+export function ClassroomWorkspace({ active, moduleId, ready }: { active: boolean; moduleId: ClassroomModuleId | null; ready: boolean }) {
   const [visited, setVisited] = useState<ClassroomModuleId[]>([]);
+  const [thermalStatus, setThermalStatus] = useState('正在发现局域网探头');
+  // The classroom home and thermal lab share one acquisition session.
+  const requested = moduleId ?? (ready ? 'thermal' : null);
   // Keep opened iframe instances mounted so switching sections retains their
   // in-memory records. Adjust only when a previously unseen module is selected.
-  if (active && moduleId && !visited.includes(moduleId)) setVisited([...visited, moduleId]);
+  if (active && requested && !visited.includes(requested)) setVisited([...visited, requested]);
   const selected = CLASSROOM_MODULES.find((item) => item.id === moduleId);
   return (
     <main className="classroom-workspace" hidden={!active} id="classroom-content">
@@ -105,10 +116,11 @@ export function ClassroomWorkspace({ active, moduleId }: { active: boolean; modu
           return <a key={module.id} href={`#classroom/${module.id}`} aria-current={moduleId === module.id ? 'page' : undefined}><Icon />{module.title}</a>;
         })}
       </nav>
-      {!selected && <ClassroomCenter />}
-      {selected && <div className="classroom-lab-heading"><div><h1>{selected.title}</h1><p>{selected.experiments.join(' · ')}</p></div><a className="iq-button iq-button-outline" href={classroomUrl(selected.id)} target="_blank" rel="noreferrer"><ExternalLink />单独窗口演示</a></div>}
-      {selected && <p className="classroom-record-note">电学自由搭建、光学自由探索的装置与记录自动保存在此浏览器，可导出完整备份；其余课堂记录在切换时保留，刷新前请导出。课堂记录不会自动加入学生档案。离开声学会停止声音和采集。</p>}
-      {CLASSROOM_MODULES.filter((module) => visited.includes(module.id) || (active && moduleId === module.id)).map((module) => <ClassroomFrame key={module.id} id={module.id} active={active && moduleId === module.id} />)}
+      {!selected && <ClassroomCenter thermalStatus={thermalStatus} />}
+      {selected && <div className="classroom-lab-heading"><div><h1>{selected.title}</h1><p>{selected.experiments.join(' · ')}</p></div><a className="iq-button iq-button-outline" href={classroomUrl(selected.id)} target={selected.id === 'thermal' ? '_self' : '_blank'} rel="noreferrer"><ExternalLink />{selected.id === 'thermal' ? '独立页面演示' : '单独窗口演示'}</a></div>}
+      {selected?.id === 'thermal' && <p className="classroom-record-note">打开课堂首页即自动发现探头。切换板块时采集会继续，关闭页面后暂停。数据保存在此浏览器，可在采集分组中导出。</p>}
+      {selected && selected.id !== 'thermal' && <p className="classroom-record-note">电学自由搭建、光学自由探索的装置与记录自动保存在此浏览器，可导出完整备份；其余课堂记录在切换时保留，刷新前请导出。课堂记录不会自动加入学生档案。离开声学会停止声音和采集。</p>}
+      {CLASSROOM_MODULES.filter((module) => visited.includes(module.id) || (active && moduleId === module.id)).map((module) => <ClassroomFrame key={module.id} id={module.id} active={active && moduleId === module.id} onThermalStatus={module.id === 'thermal' ? setThermalStatus : undefined} />)}
     </main>
   );
 }

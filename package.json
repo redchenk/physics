@@ -13,7 +13,7 @@
     "start": "wrangler dev --config dist/server/wrangler.json",
     "typecheck": "tsc --noEmit --incremental false",
     "test": "node --test --experimental-strip-types tests/*.test.mjs",
-    "lint": "oxlint app tests scripts electricity mechanics optics labs public/classroom/classroom-bridge.js",
+    "lint": "oxlint app tests scripts electricity mechanics optics labs thermal/dashboard.js thermal/station.js public/classroom/classroom-bridge.js",
     "verify": "npm run typecheck && npm test && npm run lint && npm run build",
     "format": "oxfmt"
   },

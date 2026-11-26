@@ -1487,7 +1487,7 @@ export function InquiryPlatform() {
       )}
 
       <div id="platform-content" tabIndex={-1}>
-      <ClassroomWorkspace active={view === 'classroom'} moduleId={location.module} />
+      <ClassroomWorkspace active={view === 'classroom'} moduleId={location.module} ready={hydrated} />
       {view !== 'classroom' && (view === 'student' || view === 'sound') && <nav className="classroom-subnav" aria-label="探究工具导航"><a href="#student" aria-current={view === 'student' ? 'page' : undefined}><BookOpenCheck />探究任务与证据本</a><a href="#inquiry-scope" aria-current={view === 'sound' ? 'page' : undefined}><Volume2 />声音采集与波形对比</a></nav>}
       {view === 'classroom' ? null : !hydrated ? (
         <main className="iq-loading"><span /><p>正在读取本机探究记录……</p></main>

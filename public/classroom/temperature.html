@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#123d36" />
+    <title>温度观测台 · 格物热学实验室</title>
+    <link rel="icon" href="../thermal/mark.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../thermal/style.css" />
+    <script src="../thermal/station.js" defer></script>
+    <script src="../thermal/vendor/markdown-it-15.0.3.min.js" defer></script>
+    <script src="../thermal/dashboard.js" defer></script>
+    <link rel="stylesheet" href="classroom.css">
+  <script id="classroom-bridge" data-module="thermal" src="classroom-bridge.js" defer></script>
+</head>
+  <body>
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="返回实验中心"
+        ><img src="../thermal/mark.svg" alt="" width="38" height="38" /><span>格物 · 热学</span></a
+      >
+      <nav aria-label="主导航">
+        <a href="#monitor" data-nav="monitor"><i data-icon="activity"></i>实时观测</a>
+        <a href="#groups" data-nav="groups"><i data-icon="layers"></i>采集分组</a>
+        <a href="#analysis" data-nav="analysis"><i data-icon="spark"></i>AI 分析</a>
+      </nav>
+      <div class="sidefoot">
+        <i data-icon="server"></i>
+        <div>采集位置<small id="hostAddress">此浏览器</small></div>
+      </div>
+    </aside>
+    <div class="workspace">
+      <header>
+        <div class="crumb">
+          <i data-icon="grid"></i><span>观测台</span><span class="slash">/</span
+          ><b id="breadcrumb">实时观测</b>
+        </div>
+        <div class="header-right">
+          <span class="status" id="connection" role="status">正在连接</span
+          ><button
+            type="button"
+            class="icon-btn"
+            id="settings"
+            title="模型设置"
+            aria-label="模型设置"
+          >
+            <i data-icon="settings"></i>
+          </button>
+        </div>
+      </header>
+      <main>
+        <p id="localNotice" class="hint" role="alert" hidden></p>
+        <section class="heading">
+          <div>
+            <div class="heading-meta">
+              <span class="mode" id="mode">本地工作区</span><span id="today"></span>
+              <a id="switchMode" class="text-link" href="?demo=1">试用模拟探头</a>
+            </div>
+            <h1 id="title">实时观测</h1>
+            <p id="description"></p>
+          </div>
+          <button class="primary" id="record">
+            <i data-icon="plus"></i><span>新建采集组</span>
+          </button>
+        </section>
+        <section id="monitor" class="view">
+          <div class="metrics">
+            <article class="metric featured">
+              <div class="metric-label"><i data-icon="temp"></i>当前平均温度</div>
+              <div class="number"><b id="mean">—</b><em>°C</em></div>
+              <small>在线探头的最新有效值</small>
+            </article>
+            <article class="metric">
+              <div class="metric-label"><i data-icon="radio"></i>在线设备</div>
+              <div class="number"><b id="online">0</b><em>台</em></div>
+              <small id="known">已发现 0 台设备</small>
+            </article>
+            <article class="metric">
+              <div class="metric-label"><i data-icon="range"></i>窗口温差</div>
+              <div class="number"><b id="span">—</b><em>°C</em></div>
+              <small>窗口内最高值与最低值之差</small>
+            </article>
+            <article class="metric">
+              <div class="metric-label"><i data-icon="database"></i>有效读数</div>
+              <div class="number"><b id="count">0</b><em>条</em></div>
+              <small id="windowLabel">最近 5 分钟</small>
+            </article>
+          </div>
+          <div class="panels">
+            <article class="card trend">
+              <div class="card-head">
+                <div class="card-title">
+                  <i data-icon="chart"></i>
+                  <h2>温度趋势</h2>
+                </div>
+                <div class="seg" aria-label="曲线时间窗口">
+                  <button data-min="1">1 分钟</button
+                  ><button data-min="5" class="selected">5 分钟</button
+                  ><button data-min="15">15 分钟</button>
+                </div>
+              </div>
+              <div class="plot-wrap">
+                <canvas id="plot" aria-label="各探头的平滑温度趋势，纵轴为摄氏度"></canvas>
+                <div class="empty-chart" id="plotEmpty">等待有效温度读数</div>
+                <div id="tip" hidden></div>
+              </div>
+              <div id="legend" class="legend"></div>
+              <small class="hint">曲线显示平滑趋势，悬停可查看原始采样温度。</small>
+            </article>
+            <article class="card devices">
+              <div class="card-head">
+                <div class="card-title">
+                  <i data-icon="chip"></i>
+                  <h2>设备列表</h2>
+                </div>
+                <span class="pill" id="deviceCount">0</span>
+              </div>
+              <div id="deviceList"></div>
+              <div class="discovery">
+                <button id="rediscover" class="text-link">重新发现</button>
+                <button id="connectIp" class="text-link">输入设备 IP</button>
+              </div>
+              <details id="deviceHelp" class="hint"><summary>找不到探头？</summary>
+                <p>请让电脑与探头接入同一局域网，在 Chrome 或 Edge 的网站权限中允许访问本地网络。也可以输入探头 OLED 显示的 IP。</p>
+                <p>原离线版固件需更新一次。在已有 Arduino 工程里替换 <a href="../thermal/Thermonode.ino" download="Thermonode.ino">Thermonode.ino</a>，保留原 Wi-Fi 配置和驱动，再上传到开发板。</p>
+              </details>
+            </article>
+          </div>
+          <article class="card recent">
+            <div class="card-head">
+              <div class="card-title">
+                <i data-icon="layers"></i>
+                <h2>最近采集组</h2>
+              </div>
+              <a href="#groups" class="text-link">查看全部 <span>→</span></a>
+            </div>
+            <div id="recentList"></div>
+          </article>
+        </section>
+        <section id="groups" class="view" hidden>
+          <article class="card">
+            <div class="card-head">
+              <div class="card-title">
+                <i data-icon="layers"></i>
+                <h2>采集组记录</h2>
+              </div>
+              <span id="groupCount" class="pill">0 组</span>
+            </div>
+            <div id="allGroups"></div>
+          </article>
+        </section>
+        <section id="analysis" class="view" hidden>
+          <div class="analysis-grid">
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title">
+                  <i data-icon="layers"></i>
+                  <h2>选择采集组</h2>
+                </div>
+                <span id="selectCount" class="pill">已选 0 组</span>
+              </div>
+              <p class="hint">每组至少需要两条有效读数，可比较 1 至 8 组。</p>
+              <div id="choices"></div>
+              <div class="ai-action">
+                <small>将所选组的名称、设备标识、温度统计和分段均值发送至 DeepSeek。</small
+                ><button id="analyze" class="primary">
+                  <i data-icon="spark"></i><span>分析所选数据</span>
+                </button>
+              </div>
+            </article>
+            <article class="card">
+              <div class="card-head">
+                <div class="card-title">
+                  <i data-icon="spark"></i>
+                  <h2>分析结果</h2>
+                </div>
+                <button id="modelButton" class="text-link"></button>
+              </div>
+              <p id="reportMeta" class="hint">
+                运行分析后，在这里查看组间差异、变化趋势和数据局限。
+              </p>
+              <div id="report" aria-live="polite"></div>
+              <button id="downloadReport" class="text-link" hidden>下载 Markdown 报告</button>
+            </article>
+          </div>
+        </section>
+      </main>
+    </div>
+    <dialog id="ipDialog">
+      <form id="ipForm">
+        <div class="card-head"><h2>连接温度探头</h2><button type="button" class="close" aria-label="关闭">×</button></div>
+        <label>OLED 上的局域网 IPv4 地址<input id="ipAddress" required placeholder="192.168.1.25" autocapitalize="none" spellcheck="false"></label>
+        <div class="dialog-foot"><button class="primary">连接设备</button></div>
+      </form>
+    </dialog>
+    <dialog id="groupDialog">
+      <form id="groupForm">
+        <div class="card-head">
+          <h2>新建采集组</h2>
+          <button type="button" class="close" aria-label="关闭">×</button>
+        </div>
+        <p>从现在开始，将所有在线设备的读数归入本组。</p>
+        <label
+          >采集组名称<input
+            id="groupName"
+            required
+            maxlength="60"
+            placeholder="例如：室温对照组"
+            autocomplete="off"
+        /></label>
+        <div class="dialog-foot">
+          <button type="button" class="secondary close">取消</button
+          ><button class="primary">开始采集</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog id="configDialog">
+      <form id="configForm">
+        <div class="card-head">
+          <h2>DeepSeek 设置</h2>
+          <button type="button" class="close" aria-label="关闭">×</button>
+        </div>
+        <p>密钥仅保存在当前页面内存中。点击分析时，所选组的摘要会直接发送至 DeepSeek。</p>
+        <label>模型名称<input id="model" required maxlength="96" spellcheck="false" /></label
+        ><label
+          >API Key<input
+            id="key"
+            type="password"
+            autocomplete="new-password"
+            maxlength="512"
+            spellcheck="false"
+        /></label>
+        <div id="keyState" class="hint"></div>
+        <div class="dialog-foot">
+          <button type="button" class="secondary close">取消</button
+          ><button class="primary">保存设置</button>
+        </div>
+      </form>
+    </dialog>
+    <div class="toast" role="status" id="toast" hidden></div>
+  </body>
+</html>

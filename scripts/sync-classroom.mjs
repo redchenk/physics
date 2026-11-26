@@ -11,7 +11,9 @@ export function classroomDocument(source, moduleId) {
   if (!CLASSROOM_MODULES.some((item) => item.id === moduleId) || !source.includes('</head>')) {
     throw new Error('Invalid classroom source');
   }
-  return source.replace('</head>', `  <link rel="stylesheet" href="classroom.css">\n  <script id="classroom-bridge" data-module="${moduleId}" src="classroom-bridge.js" defer></script>\n</head>`);
+  // Thermal assets are shared by the standalone and embedded pages.
+  const html = moduleId === 'thermal' ? source.replaceAll('="thermal/', '="../thermal/') : source;
+  return html.replace('</head>', `  <link rel="stylesheet" href="classroom.css">\n  <script id="classroom-bridge" data-module="${moduleId}" src="classroom-bridge.js" defer></script>\n</head>`);
 }
 
 export async function syncClassroom() {
@@ -22,6 +24,13 @@ export async function syncClassroom() {
   for (const directory of ['electricity', 'mechanics', 'optics', 'labs']) {
     await cp(resolve(root, directory), resolve(output, directory), { recursive: true });
     await cp(resolve(root, directory), resolve(root, 'public', directory), { recursive: true });
+  }
+  // Publish only the dashboard and replacement sketch. Wi-Fi configuration
+  // and local build products belong to the teacher's Arduino project.
+  for (const asset of ['station.js', 'dashboard.js', 'style.css', 'mark.svg', 'vendor/markdown-it-15.0.3.min.js', 'Thermonode.ino']) {
+    const target = resolve(root, 'public/thermal', asset);
+    await mkdir(dirname(target), { recursive: true });
+    await cp(resolve(root, 'thermal', asset), target);
   }
   for (const experiment of CLASSROOM_MODULES) {
     const source = await readFile(resolve(root, experiment.filename), 'utf8');
@@ -40,5 +49,5 @@ export async function syncClassroom() {
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   await syncClassroom();
-  console.log('声、光、电、力学课堂实验已打包；原始独立文件未修改。');
+  console.log('声、光、电、力、热学课堂实验已打包；原始独立文件未修改。');
 }

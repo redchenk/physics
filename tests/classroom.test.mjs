@@ -19,6 +19,7 @@ test('课堂是默认入口，声光电、学生探究、教师和声音证据�
 });
 
 const required = {
+  thermal: ['station.js', 'markdown-it-', 'id="report"', 'id="deviceList"', 'id="plot"'],
   mechanics: ['mechanicsLab', 'mechanics/physics.js', 'mechanics/workbench-core.js', 'mechanics/workbench.js', 'mechanics/workbench.css'],
   sound: ['toneFrequency', 'toneVolume', 'toneTimbre', 'startBtn', 'waveCanvas', 'compareTimebase'],
   optics: ['data-mode="bench"', 'data-mode="mirror-image"', 'data-mode="dispersion"', 'optics/physics.js', 'optics/bench.js', 'data-mode="reflection"', 'data-mode="refraction"', 'data-mode="lens"', 'data-lens="convex"', 'data-lens="concave"', '2F'],
@@ -41,6 +42,31 @@ for (const experiment of CLASSROOM_MODULES) {
     assert.equal(decodeURIComponent(classroomUrl(experiment.id)), `/classroom/${experiment.filename}`);
   });
 }
+
+test('热学页面加载同一份局域网采集、报告渲染资源与网站版固件', async () => {
+  const root = new URL('../', import.meta.url);
+  const expected = ['style.css', 'mark.svg', 'dashboard.js', 'station.js', 'vendor/markdown-it-15.0.3.min.js', 'Thermonode.ino'];
+  for (const page of ['public/temperature.html', 'public/classroom/temperature.html']) {
+    const documentUrl = new URL(page, root);
+    const html = await readFile(documentUrl, 'utf8');
+    const assets = [...html.matchAll(/(?:src|href)="([^"]*thermal\/([^"]+))"/g)];
+    assert.deepEqual(new Set(assets.map((match) => match[2])), new Set(expected));
+    for (const [, relative, name] of assets) {
+      const target = new URL(relative, documentUrl);
+      assert.equal(target.href, new URL('public/thermal/' + name, root).href);
+      assert.deepEqual(await readFile(target), await readFile(new URL('thermal/' + name, root)));
+    }
+  }
+});
+
+test('静态站点 CSP 只在两个热学入口允许读取采样与模型接口', async () => {
+  const config = await readFile(new URL('../deploy/phy.yachiyo.email.conf', import.meta.url), 'utf8');
+  const map = config.match(/map \$uri \$physics_connect_src \{([^}]+)\}/)?.[1] ?? '';
+  const rules = Object.fromEntries([...map.matchAll(/(\S+) "([^"]+)";/g)].map(([, path, value]) => [path, value]));
+  const thermal = "'self' http://*:43822/thermonode/v1/samples https://api.deepseek.com/chat/completions";
+  assert.deepEqual(rules, { default: "'self'", '/classroom/temperature.html': thermal, '/temperature.html': thermal });
+  assert.match(config, /connect-src \$physics_connect_src;/);
+});
 
 const bridge = await readFile(new URL('../public/classroom/classroom-bridge.js', import.meta.url), 'utf8');
 function bridgeEnvironment({ moduleId = 'sound', embedded = true, height = 1350, getUserMedia } = {}) {

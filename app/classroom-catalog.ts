@@ -31,6 +31,14 @@ export const CLASSROOM_MODULES = [
     description: '自由挂接杠杆与滑轮、重新穿绕绳索，用拉力、力矩和位移探索简单机械。',
     experiments: ['自由组合装置', '杠杆平衡与测力', '定滑轮与动滑轮', '绳角与拉力', '滑轮组', '杠杆与滑轮组合'],
   },
+  {
+    id: 'thermal',
+    title: '热学实验室',
+    shortTitle: '热学',
+    filename: 'temperature.html',
+    description: '连接教室里的温度探头，观察升温与冷却曲线，比较不同实验条件下的测量结果。',
+    experiments: ['实时测温', '分组采集', 'CSV 导出', 'AI 数据分析'],
+  },
 ] as const;
 
 export type ClassroomModuleId = (typeof CLASSROOM_MODULES)[number]['id'];
